@@ -1,3 +1,36 @@
+# TP 8 : Stratégies GitHub Actions
+
+**Branche :** `feature/tp-strategies`, workflow `.github/workflows/tp-strategies.yml` (Matrix Strategy Lab)
+
+**Q1.** La matrice `os` x `python-version` génère 2 x 3 = 6 jobs :
+- ubuntu-latest + 3.11, ubuntu-latest + 3.12, ubuntu-latest + 3.13
+- windows-latest + 3.11, windows-latest + 3.12, windows-latest + 3.13
+
+**Q2.** 6 jobs au total. Les 6 combinaisons de départ, moins windows-latest + 3.11 retirée par `exclude`, donnent 5 jobs. `include` ajoute ensuite ubuntu-latest + 3.14 (experimental), soit 6 jobs.
+
+**Q3.** Exclure la combinaison 3.14 n'aurait aucun effet : `exclude` est appliqué avant `include`, sur la matrice de départ. La combinaison 3.14 n'existe pas encore à ce moment-là, puisqu'elle est ajoutée ensuite par `include`. Elle resterait donc dans la liste des jobs. Pour la supprimer, il faut la retirer du bloc `include`.
+
+**Q4.** Résultats observés avec `tests/test_break.py` (échec uniquement sous Windows) :
+
+| Job | `fail-fast: true` (run #3) | `fail-fast: false` (run #4) |
+|---|---|---|
+| test (ubuntu-latest, 3.11) | réussi | réussi |
+| test (ubuntu-latest, 3.12) | réussi | réussi |
+| test (ubuntu-latest, 3.13) | réussi | réussi |
+| test (ubuntu-latest, 3.14, true) | réussi | réussi |
+| test (windows-latest, 3.12) | **annulé** | échoué |
+| test (windows-latest, 3.13) | échoué | échoué |
+
+Avec `fail-fast: true`, dès l'échec de `windows-latest, 3.13`, GitHub a annulé `windows-latest, 3.12` qui était encore en cours (les jobs Ubuntu, plus rapides, étaient déjà terminés). Avec `fail-fast: false`, aucun job n'est annulé : chaque job va jusqu'au bout, et on voit que les deux jobs Windows échouent.
+- `true` : quand un seul échec suffit à bloquer la modification (vérification d'une pull request), pour avoir un retour rapide et économiser des minutes de runner.
+- `false` : quand on veut connaître le résultat de chaque combinaison, par exemple pour savoir précisément quels systèmes ou quelles versions de Python posent problème.
+
+**Q5.** Deux raisons d'utiliser `max-parallel` en entreprise :
+1. Limiter la consommation de runners : le nombre de jobs simultanés est limité par le plan GitHub ou par le nombre de runners auto-hébergés, et les autres équipes doivent pouvoir lancer leurs workflows.
+2. Ne pas surcharger une ressource partagée utilisée par les tests : base de données de test, API externe avec limite de requêtes, environnement de recette.
+
+---
+
 # TP5 – Construire un workflow CI avec GitHub Actions
 
 **Dépôt :** https://github.com/Bouchrarg/python-fastapi-app (branche de travail `feature/tp-ci`, fusionnée dans `main`)
