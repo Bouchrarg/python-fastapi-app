@@ -40,3 +40,44 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ steps.meta.outputs.sha_short }}
             ${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:latest
+
+  terraform-infra:
+    name: Terraform – Infrastructure as Code
+    needs: [docker-build-push]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      TF_VAR_namespace_name: ${{ vars.OPENSHIFT_NAMESPACE }}
+    defaults:
+      run:
+        working-directory: ./terraform
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.0
+
+      - name: Configurer le kubeconfig
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG_CONTENT }}" > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Initialiser Terraform
+        run: terraform init -input=false
+
+      - name: Vérifier le formatage et la syntaxe
+        run: |
+          terraform fmt -check
+          terraform validate
+
+      - name: Planifier les changements (Plan)
+        run: terraform plan -out=tfplan -input=false
+
+      - name: Appliquer l'infrastructure (Apply)
+        run: terraform apply -auto-approve tfplan
