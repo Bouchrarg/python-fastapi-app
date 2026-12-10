@@ -82,3 +82,47 @@ jobs:
 
       - name: Appliquer l'infrastructure (Apply)
         run: terraform apply -auto-approve tfplan
+
+  k8s-deploy:
+    name: Kubernetes – Déploiement & Suivi
+    needs: [terraform-infra, docker-build-push]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ needs.docker-build-push.outputs.image_tag }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Configurer l'accès au cluster (kubectl)
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG_CONTENT }}" > ~/.kube/config
+          chmod 600 ~/.kube/config
+          test -s ~/.kube/config || (echo "KUBECONFIG_CONTENT is empty or invalid" && exit 1)
+          kubectl config current-context
+
+      - name: Appliquer les manifestes Kubernetes
+        run: |
+          sed -i "s#image: .*/fastapi-app:.*#image: ${IMAGE}#" k8s/deployment.yml
+          kubectl apply -f k8s/ -n "$NAMESPACE"
+
+      - name: Mettre à jour l'image du conteneur
+        run: |
+          kubectl set image deployment/fastapi-deployment fastapi="$IMAGE" -n "$NAMESPACE"
+
+      - name: Suivre l'état du déploiement (Rollout Status)
+        run: |
+          kubectl rollout status deployment/fastapi-deployment -n "$NAMESPACE" --timeout=120s
+
+      - name: Vérifier l'état des ressources et test de santé (Smoke Test)
+        run: |
+          kubectl get pods,svc -n "$NAMESPACE"
+          kubectl port-forward svc/fastapi-service 8080:80 -n "$NAMESPACE" >/tmp/port-forward.log 2>&1 &
+          PF_PID=$!
+          trap 'kill $PF_PID 2>/dev/null || true' EXIT
+          sleep 3
+          curl -f http://localhost:8080/docs || (cat /tmp/port-forward.log && echo "Échec du Smoke Test" && exit 1)
