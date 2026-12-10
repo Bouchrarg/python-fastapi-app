@@ -48,6 +48,7 @@ jobs:
     environment: production
     env:
       TF_VAR_namespace_name: ${{ vars.OPENSHIFT_NAMESPACE }}
+      KUBE_NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
     defaults:
       run:
         working-directory: ./terraform
