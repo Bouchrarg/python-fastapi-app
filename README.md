@@ -56,3 +56,5 @@ GitHub Actions workflow runs linting and tests with coverage on Python 3.13. See
 MIT. See [LICENSE](./LICENSE).
 test
 Q2 test
+
+TP6 : déploiement continu sur OpenShift.

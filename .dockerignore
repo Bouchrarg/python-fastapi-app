@@ -1,0 +1,9 @@
+.git
+.github
+.venv
+__pycache__
+htmlcov
+.pytest_cache
+terraform
+k8s
+kubeconfig-ci.yaml
