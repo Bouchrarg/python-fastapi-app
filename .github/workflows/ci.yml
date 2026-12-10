@@ -33,7 +33,7 @@ jobs:
 
       - name: Run tests
         run: |
-          if ls tests test_*.py *_test.py >/dev/null 2>&1; then
+          if [ -d tests ] || ls test_*.py *_test.py >/dev/null 2>&1; then
             pytest -v
           else
             echo "No tests found, skipping"
