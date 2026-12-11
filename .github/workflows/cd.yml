@@ -130,3 +130,7 @@ jobs:
       - name: Afficher l'URL publique
         run: |
           echo "Application : https://$(kubectl get route fastapi-route -n "$NAMESPACE" -o jsonpath='{.spec.host}')"
+
+      - name: Retour arrière automatique en cas d'échec
+        if: failure()
+        run: kubectl rollout undo deployment/fastapi-deployment -n "$NAMESPACE"
